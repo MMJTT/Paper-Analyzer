@@ -21,36 +21,25 @@ from pathlib import Path
 from datetime import datetime
 from typing import Optional
 
+# 公共模块
+from common import (
+    PROJECT_ROOT,
+    LIST_FILE,
+    OUTPUT_FILE,
+    CACHE_FILE,
+    setup_ccswitch_env,
+    load_json,
+    save_json_atomic,
+    get_logger,
+)
 
-def setup_ccswitch_env():
-    """从 ccswitch 配置加载环境变量"""
-    settings_path = Path.home() / ".claude" / "settings.json"
-    if settings_path.exists():
-        try:
-            with open(settings_path, "r", encoding="utf-8") as f:
-                settings = json.load(f)
-            env = settings.get("env", {})
-            for key, value in env.items():
-                if key not in os.environ:
-                    os.environ[key] = value
-            return env
-        except Exception as e:
-            print(f"[警告] 无法读取 ccswitch 配置: {e}")
-    return {}
-
+logger = get_logger(__name__)
 
 # 加载 ccswitch 配置
 ccswitch_env = setup_ccswitch_env()
 
 # Claude Agent SDK
 from claude_agent_sdk import query, ClaudeAgentOptions
-
-
-# 工作目录
-WORK_DIR = Path(__file__).parent
-LIST_FILE = WORK_DIR / "list.txt"
-OUTPUT_FILE = WORK_DIR / "analysis" / "paper_summary.md"
-CACHE_FILE = WORK_DIR / "analysis" / ".summary_cache.json"
 
 
 def parse_paper_list(file_path: Path) -> dict:
@@ -81,18 +70,12 @@ def parse_paper_list(file_path: Path) -> dict:
 
 def load_cache() -> dict:
     """加载缓存"""
-    if CACHE_FILE.exists():
-        try:
-            return json.loads(CACHE_FILE.read_text(encoding="utf-8"))
-        except Exception:
-            return {}
-    return {}
+    return load_json(CACHE_FILE, default={})
 
 
 def save_cache(cache: dict):
     """保存缓存"""
-    CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    CACHE_FILE.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
+    save_json_atomic(CACHE_FILE, cache)
 
 
 async def process_paper(title: str) -> dict:
@@ -134,7 +117,7 @@ SUMMARY: [2-3句话的总结]
                 allowed_tools=["WebSearch"],
                 permission_mode="bypassPermissions",
                 model="claude-haiku-4-5",
-                cwd=str(WORK_DIR),
+                cwd=str(PROJECT_ROOT),
             )
         ):
             if hasattr(message, "content"):
@@ -179,10 +162,10 @@ async def process_papers_parallel(papers: dict, max_workers: int = 3, cache: dic
 
         # 检查缓存
         if use_cache and title in cache:
-            print(f"\n[{processed}/{total}] 缓存命中: {title[:50]}...")
+            logger.info("[%d/%d] 缓存命中: %s...", processed, total, title[:50])
             return cache[title]
 
-        print(f"\n[{processed}/{total}] 处理中: {title[:50]}...")
+        logger.info("[%d/%d] 处理中: %s...", processed, total, title[:50])
 
         async with semaphore:
             result = await process_paper(title)
@@ -202,7 +185,7 @@ async def process_papers_parallel(papers: dict, max_workers: int = 3, cache: dic
 
         for r in category_results:
             if isinstance(r, Exception):
-                print(f"  [错误] {r}")
+                logger.error("错误: %s", r)
             elif r:
                 results.append((category, r))
 
@@ -245,7 +228,7 @@ async def generate_summary_report(results: list, output_file: Path):
     with open(output_file, "w", encoding="utf-8") as f:
         f.write(content)
 
-    print(f"\n报告已生成: {output_file}")
+    logger.info("报告已生成: %s", output_file)
 
 
 async def main():
@@ -271,32 +254,32 @@ async def main():
     if args.clear_cache:
         if CACHE_FILE.exists():
             CACHE_FILE.unlink()
-            print(f"缓存已清空: {CACHE_FILE}")
+            logger.info("缓存已清空: %s", CACHE_FILE)
         else:
-            print("缓存文件不存在")
+            logger.info("缓存文件不存在")
         return
 
     # 显示配置
     base_url = ccswitch_env.get("ANTHROPIC_BASE_URL") or os.environ.get("ANTHROPIC_BASE_URL")
     if base_url:
-        print(f"Base URL: {base_url}")
+        logger.info("Base URL: %s", base_url)
 
     # 加载缓存
     cache = {} if args.no_cache else load_cache()
     if cache:
-        print(f"缓存已加载: {len(cache)} 篇论文")
+        logger.info("缓存已加载: %d 篇论文", len(cache))
 
     # 解析论文列表
-    print("\n解析论文列表...")
+    logger.info("解析论文列表...")
     papers = parse_paper_list(Path(args.list))
     total = sum(len(papers[cat]) for cat in papers)
-    print(f"共找到 {total} 篇论文")
+    logger.info("共找到 %d 篇论文", total)
 
     for cat in papers:
         if papers[cat]:
-            print(f"  {cat}: {len(papers[cat])} 篇")
+            logger.info("  %s: %d 篇", cat, len(papers[cat]))
 
-    print(f"\n开始生成汇总报告（并发数: {args.workers}）...\n")
+    logger.info("开始生成汇总报告（并发数: %d）...", args.workers)
 
     # 处理论文
     results = await process_papers_parallel(papers, max_workers=args.workers, cache=cache, use_cache=not args.no_cache)
@@ -304,9 +287,9 @@ async def main():
     # 生成报告
     await generate_summary_report(results, Path(args.output))
 
-    print(f"\n{'='*60}")
-    print(f"完成! 报告已保存到: {args.output}")
-    print(f"{'='*60}")
+    logger.info("=" * 60)
+    logger.info("完成! 报告已保存到: %s", args.output)
+    logger.info("=" * 60)
 
 
 if __name__ == "__main__":

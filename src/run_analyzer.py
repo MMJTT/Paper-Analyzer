@@ -16,23 +16,22 @@ from dataclasses import dataclass, field
 from typing import Optional
 from datetime import datetime
 
+# 公共模块
+from common import (
+    PROJECT_ROOT,
+    LIST_FILE,
+    TEMPLATE_FILE,
+    ANALYSIS_DIR,
+    DOWNLOADS_DIR,
+    DEFAULT_STATE_FILE,
+    DEFAULT_CONFIG_FILE,
+    setup_ccswitch_env,
+    load_json,
+    save_json_atomic,
+    get_logger,
+)
 
-def setup_ccswitch_env():
-    """从 ccswitch 配置加载环境变量"""
-    settings_path = Path.home() / ".claude" / "settings.json"
-    if settings_path.exists():
-        try:
-            with open(settings_path, "r", encoding="utf-8") as f:
-                settings = json.load(f)
-            env = settings.get("env", {})
-            for key, value in env.items():
-                if key not in os.environ:  # 不覆盖已有环境变量
-                    os.environ[key] = value
-            return env
-        except Exception as e:
-            print(f"[警告] 无法读取 ccswitch 配置: {e}")
-    return {}
-
+logger = get_logger(__name__)
 
 # 加载 ccswitch 配置
 ccswitch_env = setup_ccswitch_env()
@@ -50,15 +49,6 @@ from claude_agent_sdk import (
     ToolResultBlock,
 )
 
-# 工作目录
-WORK_DIR = Path(__file__).parent
-LIST_FILE = WORK_DIR / "list.txt"
-TEMPLATE_FILE = WORK_DIR / "template.txt"
-ANALYSIS_DIR = WORK_DIR / "analysis"
-DOWNLOADS_DIR = WORK_DIR / "downloads"
-DEFAULT_STATE_FILE = ANALYSIS_DIR / "run_state.json"
-DEFAULT_CONFIG_FILE = WORK_DIR / "config.json"
-
 
 def load_config(config_file: Path) -> dict:
     """加载配置文件"""
@@ -68,35 +58,19 @@ def load_config(config_file: Path) -> dict:
         "retry_count": 2,
         "continue_on_error": False,
     }
-    if config_file.exists():
-        try:
-            with open(config_file, "r", encoding="utf-8") as f:
-                user_config = json.load(f)
-                default_config.update(user_config)
-        except Exception as e:
-            print(f"[警告] 无法读取配置文件: {e}")
+    user_config = load_json(config_file, default={})
+    default_config.update(user_config)
     return default_config
 
 
 def load_state(state_file: Path) -> dict:
     """加载状态记录"""
-    if state_file.exists():
-        try:
-            with open(state_file, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            return {}
-    return {}
+    return load_json(state_file, default={})
 
 
 def save_state(state_file: Path, state: dict):
     """保存状态记录（原子操作）"""
-    state_file.parent.mkdir(parents=True, exist_ok=True)
-    # 先写入临时文件，再重命名，确保原子性
-    temp_file = state_file.with_suffix(".tmp")
-    with open(temp_file, "w", encoding="utf-8") as f:
-        json.dump(state, f, ensure_ascii=False, indent=2)
-    temp_file.replace(state_file)
+    save_json_atomic(state_file, state)
 
 
 def get_output_paths(paper: "Paper") -> Path:
@@ -218,12 +192,12 @@ def parse_paper_list(file_path: Path) -> list[Paper]:
 
             # 去重检测
             if title in seen_titles:
-                print(f"[警告] 第 {line_num} 行发现重复论文: {title}，已跳过")
+                logger.warning("第 %d 行发现重复论文: %s，已跳过", line_num, title)
                 continue
             seen_titles.add(title)
 
             if not current_category:
-                print(f"[警告] 第 {line_num} 行论文 '{title[:30]}...' 没有分类，已跳过")
+                logger.warning("第 %d 行论文 '%s...' 没有分类，已跳过", line_num, title[:30])
                 continue
 
             papers.append(Paper(
@@ -245,12 +219,12 @@ def parse_paper_list(file_path: Path) -> list[Paper]:
 
             # 去重检测
             if title in seen_titles:
-                print(f"[警告] 第 {line_num} 行发现重复论文: {title}，已跳过")
+                logger.warning("第 %d 行发现重复论文: %s，已跳过", line_num, title)
                 continue
             seen_titles.add(title)
 
             if not current_category:
-                print(f"[警告] 第 {line_num} 行论文 '{title}' 没有分类，已跳过")
+                logger.warning("第 %d 行论文 '%s' 没有分类，已跳过", line_num, title)
                 continue
 
             papers.append(Paper(
@@ -449,9 +423,9 @@ async def analyze_paper(
     else:
         eta_str = ""
 
-    print(f"\n{'='*70}")
-    print(f"[{current_index+1}/{total_count}] ({progress:.1f}%{eta_str}) 分析论文: {short_name} ({paper.venue} {paper.year})")
-    print(f"{'='*70}")
+    logger.info("\n" + "=" * 70)
+    logger.info("[%d/%d] (%.1f%%%s) 分析论文: %s (%s %s)", current_index + 1, total_count, progress, eta_str, short_name, paper.venue, paper.year)
+    logger.info("=" * 70)
 
     prompt = build_agent_prompt(paper, template_content)
 
@@ -468,31 +442,31 @@ async def analyze_paper(
                     allowed_tools=["Read", "Write", "Edit", "Glob", "Grep", "Bash", "WebSearch", "WebFetch"],
                     permission_mode="bypassPermissions",
                     model=model,
-                    cwd=str(WORK_DIR),
+                    cwd=str(PROJECT_ROOT),
                 )
             ):
                 if isinstance(message, AssistantMessage):
                     for block in message.content:
                         if isinstance(block, TextBlock):
-                            print(block.text, end="", flush=True)
+                            print(block.text, end="", flush=True)  # 保持流式输出到 stdout
                             result_text += block.text
                         elif isinstance(block, ThinkingBlock):
                             thinking_preview = block.thinking[:150].replace("\n", " ")
-                            print(f"\n💭 [思考] {thinking_preview}...", flush=True)
+                            logger.debug("💭 [思考] %s...", thinking_preview)
                         elif isinstance(block, ToolUseBlock):
                             tool_input_preview = str(block.input)
                             if len(tool_input_preview) > 150:
                                 tool_input_preview = tool_input_preview[:150] + "..."
-                            print(f"\n🔧 [{block.name}] {tool_input_preview}", flush=True)
+                            logger.debug("🔧 [%s] %s", block.name, tool_input_preview)
                         elif isinstance(block, ToolResultBlock):
                             content_preview = str(block.content) if block.content else ""
                             if len(content_preview) > 200:
                                 content_preview = content_preview[:200] + "..."
                             status = "❌" if block.is_error else "✅"
-                            print(f"   {status} {content_preview}", flush=True)
+                            logger.debug("   %s %s", status, content_preview)
 
                 elif isinstance(message, SystemMessage):
-                    print(f"\n⚙️  [{message.subtype}]", flush=True)
+                    logger.debug("⚙️  [%s]", message.subtype)
 
                 elif isinstance(message, ResultMessage):
                     result_text = message.result or result_text
@@ -502,9 +476,9 @@ async def analyze_paper(
 
                     cost_str = f"${cost_usd:.4f}" if cost_usd else "N/A"
                     duration_str = f"{duration_ms / 1000:.1f}s" if duration_ms else "N/A"
-                    print(f"\n📊 [完成] 耗时: {duration_str} | 费用: {cost_str} | 轮次: {num_turns}", flush=True)
+                    logger.info("📊 [完成] 耗时: %s | 费用: %s | 轮次: %s", duration_str, cost_str, num_turns)
 
-            print(f"\n✅ [{short_name}] 分析完成")
+            logger.info("✅ [%s] 分析完成", short_name)
 
             # 保存状态
             if state_file and state is not None and state_lock:
@@ -530,11 +504,11 @@ async def analyze_paper(
 
         except Exception as e:
             error_msg = str(e)
-            print(f"\n❌ [{short_name}] 第 {attempt + 1} 次尝试失败: {error_msg}")
+            logger.error("[%s] 第 %d 次尝试失败: %s", short_name, attempt + 1, error_msg)
 
             if attempt < retry_count:
                 wait_time = (attempt + 1) * 2  # 指数退避
-                print(f"⏳ {wait_time} 秒后重试...")
+                logger.info("⏳ %d 秒后重试...", wait_time)
                 await asyncio.sleep(wait_time)
             else:
                 # 所有重试都失败，保存错误状态
@@ -683,7 +657,7 @@ def generate_summary(papers: list[Paper], results: list[AnalysisResult]):
     with open(summary_path, "w", encoding="utf-8") as f:
         f.write(content)
 
-    print(f"\n📄 汇总报告已生成: {summary_path}")
+    logger.info("📄 汇总报告已生成: %s", summary_path)
 
 
 async def main():
@@ -737,30 +711,40 @@ async def main():
         action="store_true",
         help="清空 state 文件（不会删除已生成的分析文件）",
     )
+    parser.add_argument(
+        "--list",
+        type=str,
+        default=str(LIST_FILE),
+        help=f"论文列表文件路径（默认: {LIST_FILE}）",
+    )
     args = parser.parse_args()
 
     state_file = Path(args.state_file)
     state_lock = asyncio.Lock()
     if args.reset_state:
         save_state(state_file, {})
-        print(f"已清空 state 文件: {state_file}")
+        logger.info("已清空 state 文件: %s", state_file)
     state = load_state(state_file)
 
     # 显示 API 配置
     base_url = ccswitch_env.get("ANTHROPIC_BASE_URL") or os.environ.get("ANTHROPIC_BASE_URL")
     auth_token = ccswitch_env.get("ANTHROPIC_AUTH_TOKEN") or os.environ.get("ANTHROPIC_AUTH_TOKEN")
     if base_url:
-        print(f"🔗 Base URL: {base_url}")
+        logger.info("🔗 Base URL: %s", base_url)
     if auth_token:
-        print(f"🔑 Auth: {'PROXY_MANAGED (代理模式)' if auth_token == 'PROXY_MANAGED' else '已配置'}")
+        logger.info("🔑 Auth: %s", 'PROXY_MANAGED (代理模式)' if auth_token == 'PROXY_MANAGED' else '已配置')
 
     # 确保目录存在
     DOWNLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
     # 解析论文列表
-    print("\n📚 解析论文列表...")
-    papers = parse_paper_list(LIST_FILE)
-    print(f"✅ 共找到 {len(papers)} 篇论文")
+    logger.info("📚 解析论文列表...")
+    list_file = Path(args.list)
+    if not list_file.exists():
+        logger.error("❌ 论文列表文件不存在: %s", list_file)
+        sys.exit(1)
+    papers = parse_paper_list(list_file)
+    logger.info("✅ 共找到 %d 篇论文", len(papers))
 
     # 读取模板
     with open(TEMPLATE_FILE, "r", encoding="utf-8") as f:
@@ -779,7 +763,7 @@ async def main():
     if args.paper:
         papers = [p for p in papers if get_paper_short_name(p.title).lower() == args.paper.lower()]
         if not papers:
-            print(f"❌ 未找到论文: {args.paper}")
+            logger.error("未找到论文: %s", args.paper)
             sys.exit(1)
 
     if args.category:
@@ -800,19 +784,19 @@ async def main():
         papers_to_run = papers
 
     if resume_enabled and skipped_results:
-        print(f"\n⏭️ 将跳过已完成论文: {len(skipped_results)} 篇")
+        logger.info("⏭️ 将跳过已完成论文: %d 篇", len(skipped_results))
         for r in skipped_results:
-            print(f"     {r.paper}")
+            logger.info("     %s", r.paper)
 
-    print(f"\n📝 将分析以下 {len(papers_to_run)} 篇论文:")
+    logger.info("📝 将分析以下 %d 篇论文:", len(papers_to_run))
     for i, p in enumerate(papers_to_run, 1):
-        print(f"  {i:2d}. [{p.category}] {get_paper_short_name(p.title)} ({p.venue} {p.year})")
+        logger.info("  %2d. [%s] %s (%s %s)", i, p.category, get_paper_short_name(p.title), p.venue, p.year)
 
     if args.dry_run:
-        print("\n👀 [Dry Run] 不实际执行")
+        logger.info("👀 [Dry Run] 不实际执行")
         return
 
-    print(f"\n🚀 开始分析 (模型: {args.model}, 并行: {args.max_workers if not args.serial else 1}, 重试: {args.retry})\n")
+    logger.info("🚀 开始分析 (模型: %s, 并行: %d, 重试: %d)", args.model, args.max_workers if not args.serial else 1, args.retry)
 
     # 执行分析
     start_time = time.time()
@@ -839,7 +823,7 @@ async def main():
 
                 # 如果失败且不继续执行，则中断
                 if result.status == "error" and not args.continue_on_error:
-                    print(f"\n⚠️ 遇到错误，中断执行（使用 --continue-on-error 继续执行）")
+                    logger.warning("遇到错误，中断执行（使用 --continue-on-error 继续执行）")
                     break
         else:
             # 并行执行
@@ -855,10 +839,10 @@ async def main():
             ))
 
     except KeyboardInterrupt:
-        print("\n\n⚠️ 用户中断，正在保存状态...")
+        logger.warning("用户中断，正在保存状态...")
         if state_file and state:
             save_state(state_file, state)
-        print("✅ 状态已保存，可以使用 --resume 继续执行")
+        logger.info("✅ 状态已保存，可以使用 --resume 继续执行")
         sys.exit(1)
 
     # 生成汇总
@@ -871,11 +855,11 @@ async def main():
     total_elapsed = time.time() - start_time
     total_cost = sum(r.cost_usd or 0 for r in results)
 
-    print(f"\n{'='*70}")
-    print(f"📊 分析完成! ✅: {success}, ❌: {failed}, ⏭️: {skipped}")
-    print(f"⏱️  总耗时: {total_elapsed / 60:.1f} 分钟")
-    print(f"💰 总费用: ${total_cost:.4f}")
-    print(f"{'='*70}")
+    logger.info("\n" + "=" * 70)
+    logger.info("📊 分析完成! ✅: %d, ❌: %d, ⏭️: %d", success, failed, skipped)
+    logger.info("⏱️  总耗时: %.1f 分钟", total_elapsed / 60)
+    logger.info("💰 总费用: $%.4f", total_cost)
+    logger.info("=" * 70)
 
 
 if __name__ == "__main__":

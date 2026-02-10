@@ -1,0 +1,15 @@
+Attacks
+1. EIA: Environmental Injection Attack on Generalist Web Agents for Privacy Leakage
+2. The Obvious Invisible Threat: LLM-powered GUI Agents’ Vulnerability to Fine-print Injections
+3. WIPI: A New Web Threat for LLM-Driven Web Agents
+4. Attacking Vision-Language Computer Agents via Pop-ups
+5. PoisonedRAG: Knowledge Poisoning Attacks to Retrieval-Augmented Generation of Large Language Models
+6. Phantom: General Trigger Attacks on Retrieval Augmented Language Generation
+7. BadAgent: Inserting and Activating Backdoor Attacks in LLM Agents
+8. RevPRAG: Revealing Poisoning Attacks in Retrieval-Augmented Generation through LLM Activation Analysis
+9. AgentDam: Privacy Leakage Evaluation for Autonomous Web Agents
+10. What Was Your Prompt? A Remote Keylogging Attack on AI Assistants
+11. CheatAgent: Attacking LLM-Empowered Recommender Systems via LLM Agent
+12. PrivacyAsst: Safeguarding User Privacy in Tool-Using Large Language Model Agents
+13. SeCon-RAG: A Two-Stage Semantic Filtering and Conflict-Free Framework for Trustworthy RAG
+
