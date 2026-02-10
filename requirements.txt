@@ -1,0 +1,18 @@
+# Core Dependencies
+claude-agent-sdk>=0.1.0
+
+# Async Support
+asyncio-mqtt>=0.16.0
+
+# Data Processing
+pypdf>=5.0.0
+requests>=2.31.0
+beautifulsoup4>=4.12.0
+
+# Optional: PDF processing
+PyPDF2>=3.0.0
+
+# Development Dependencies (optional)
+# pytest>=7.0.0
+# black>=23.0.0
+# flake8>=6.0.0

@@ -1,0 +1,33 @@
+Attacks
+1. Unveiling Privacy Risks in LLM Agent Memory
+2. InjecMEM: Memory Injection Attack
+3. MemoryGraft: Persistent Compromise of LLM Agents via Poisoned Experience Retrieval
+4. AgentPoison: Red-teaming LLM Agents via Poisoning Memory or Knowledge Bases
+5. Exposing LLM User Privacy via Traffic Fingerprint Analysis: A Study of Privacy Risks in LLM Agent Interactions
+6. Commercial LLM Agents Are Already Vulnerable to Simple Yet Dangerous Attacks
+7. Memory Poisoning Attack and Defense on Memory-Based LLM Agents
+8. Topology Matters: Measuring Memory Leakage in Multi-Agent LLMs
+9. Tipping the Dominos: Topology-Aware Multi-Hop Attacks on LLM-Based Multi-Agent Systems
+10. FuncPoison: Poisoning Function Library to Hijack Multi-Agent Autonomous Driving Systems
+11. Sponge Tool Attack: Stealthy Denial-of-Efficiency against Tool-Augmented Agentic Reasoning
+12. Bias Injection Attacks on RAG Databases and Sanitization Defenses
+
+Defenses
+1. A-MemGuard: A Proactive Defense Framework for LLM-Based Agent Memory
+2. Secure Multi-Tenant Architecture Combined with Burn-After-Use
+3. Adaptive Content Restriction for Large Language Models via Suffix Optimization
+
+Target Architectures
+1. A-MEM: Agentic Memory for LLM Agents
+2. MemGPT: Towards LLMs as Operating Systems
+3. H-MEM: Hierarchical Memory for High-Efficiency Long-Term Reasoning in LLM Agents
+4. Synapse: Empowering LLM Agents with Episodic-Semantic Memory via Spreading Activation
+5. Generative Agents: Interactive Simulacra of Human Behavior
+6. In Prospect and Retrospect: Reflective Memory Management for Long-Term Personalized Dialogue Agents
+
+Surveys and Studies
+1. The Architectural Evolution of Agentic Data Layers: A Systematic Review of Memory Units in LLM Systems (2021–2025)
+2. Security of LLM-Based Agents Regarding Attacks, Defenses, and Applications: A Comprehensive Survey
+3. How Memory Management Impacts LLM Agents: An Empirical Study of Experience-Following Behavior
+4. Large Language Model-Brained GUI Agents: A Survey
+5. AI Agents and Memory: Privacy and Power in the Model Context Protocol Era

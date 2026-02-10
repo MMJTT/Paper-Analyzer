@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/*.pdf
+downloads/*.PDF
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environment
+venv/
+ENV/
+env/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+analysis/*.md
+!analysis/.gitkeep
+downloads/*
+!downloads/.gitkeep
+*.log
+
+# Cache
+.summary_cache.json
+.run_state.json
+.cache/
+
+# Config (optional - uncomment if you don't want to share config)
+# config.json
